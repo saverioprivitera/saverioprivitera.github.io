@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saverio Privitera</title>
+<meta name="claude:search" content="A personal portfolio site for a data scientist with a physics background. The visitor scrolls through one continuous cinematic shot that moves from a supernova to a spacetime grid to a glowing volatility surface, then reads projects, experience and education. Dark, near-black design with luminous cyan and amber accents, a geometric sans and a monospace for data. Also a scrollytelling site, a scroll-film, a quant portfolio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#020203;--ink:#eef3f6;--dim:#93a3ad;--line:#16202a;--cy:#9fe8ff;--am:#ffb35c;
+  --sans:'Sora',ui-sans-serif,system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 16px/1.6 var(--sans);overflow-x:clip}
+a{color:inherit}
+h1,h2,h3{font-weight:400;line-height:1.05;margin:0}
+
+a:focus-visible{outline:1px solid var(--cy);outline-offset:4px}
+
+/* film */
+#film{position:relative;height:850vh}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#010002}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.55))}
+.fade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to bottom,rgba(2,2,3,0) 0%,#020203 92%);opacity:0}
+
+.beat{position:absolute;left:max(6vw,16px);bottom:14vh;width:min(560px,88vw);opacity:0;will-change:opacity,transform;z-index:2}
+.beat::before{content:"";position:absolute;z-index:-1;inset:-60% -30% -60% -20%;
+  background:radial-gradient(58% 56% at 30% 50%,rgba(1,1,3,.78),rgba(1,1,3,.4) 48%,transparent 76%)}
+.beat h2{font-size:clamp(28px,4.2vw,48px);font-weight:300;letter-spacing:-.01em}
+.beat p{color:#c9d4da;font-size:clamp(16px,1.4vw,18px);max-width:46ch;margin:18px 0 0}
+.meta{font:400 13px/1.5 var(--mono);color:var(--cy);margin:0 0 16px;opacity:.9}
+.beat p.meta{max-width:none}
+.meta b{font-weight:400;color:var(--am)}
+.beat.top{top:15vh;bottom:auto}
+.beat.top.hi{top:7vh}
+.beat.top.tl{left:max(2.5vw,16px);width:min(640px,44vw);top:4vh}
+.beat.top.tl p{max-width:min(440px,38vw)}
+.beat.top.tl p.meta{max-width:none}
+.beat.top.tl br{display:none}
+@media(min-width:1400px){.beat.top.tl .keep{white-space:nowrap}.beat.top.tl p{max-width:none}.beat.top.tl br{display:inline}}
+.beat.top.tl h2{font-size:clamp(26px,min(3.6vw,6.2vh),48px)}
+.sig{position:absolute;z-index:1;opacity:0;font:400 clamp(20px,2.2vw,30px) var(--mono);color:var(--cy);transform:translate(0,-50%);text-shadow:0 0 14px rgba(159,232,255,.55);pointer-events:none}
+
+.hud{position:absolute;right:max(5vw,16px);bottom:26px;display:flex;align-items:center;gap:14px;font:400 13px var(--mono);color:#b7c4cc;z-index:3}
+.hud i{display:block;width:120px;height:1px;background:rgba(255,255,255,.18);position:relative}
+.hud i::after{content:"";position:absolute;inset:0;width:var(--p,0%);background:var(--cy)}
+.cue{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font:400 13px var(--mono);color:#8fa0aa;z-index:3}
+.load{position:absolute;left:max(5vw,16px);bottom:26px;font:400 13px var(--mono);color:#8fa0aa;z-index:3;transition:opacity .6s}
+
+/* content */
+.band{padding:clamp(64px,10vw,140px) max(6vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{font:400 13px var(--mono);color:var(--cy);margin:0 0 20px}
+.band h2{font-size:clamp(32px,4.4vw,52px);font-weight:300;letter-spacing:-.015em;max-width:20ch}
+.lede{color:var(--dim);max-width:62ch;margin:22px 0 0;font-size:17px}
+
+.projects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:56px}
+.proj{background:var(--bg);padding:clamp(24px,3vw,40px);display:flex;flex-direction:column;gap:14px}
+.proj h3{font-size:clamp(21px,2vw,26px);font-weight:400;line-height:1.2}
+.proj .n{font:500 13px var(--mono);color:var(--am)}
+.proj ul{margin:0;padding:0;list-style:none;color:#c2cdd3;font-size:16px}
+.proj li{padding-left:18px;position:relative;margin:8px 0}
+.proj li::before{content:"";position:absolute;left:0;top:.75em;width:8px;height:1px;background:var(--cy)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px}
+.tags span{font:400 13px var(--mono);color:var(--cy);border:1px solid #1d3a44;padding:4px 10px;border-radius:2px}
+
+.rows{margin-top:48px;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px 48px;padding:32px 0;border-bottom:1px solid var(--line)}
+.row h3{font-size:22px;font-weight:400;line-height:1.25}
+.row .where{font:400 13px/1.6 var(--mono);color:var(--dim);margin-top:8px}
+.row p{margin:0;color:#c2cdd3}
+.row p+p{margin-top:10px}
+.big{font:300 clamp(40px,5vw,64px)/1 var(--sans);color:var(--ink)}
+.big small{font:400 15px var(--mono);color:var(--dim)}
+
+.langs{display:flex;flex-wrap:wrap;gap:40px;margin-top:20px}
+.langs div{font-size:20px}
+.langs span{display:block;font:400 13px var(--mono);color:var(--dim)}
+
+.contact h2{max-width:none}
+.links{display:flex;flex-wrap:wrap;gap:16px;margin-top:40px}
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:0 24px;text-decoration:none;
+  border:1px solid #2a4a55;color:var(--ink);font:400 15px var(--mono);transition:border-color .25s,background .25s,box-shadow .25s}
+.btn svg{width:20px;height:20px;fill:currentColor}
+.btn:hover,.btn:focus-visible{border-color:var(--cy);background:rgba(159,232,255,.06);box-shadow:0 0 32px rgba(159,232,255,.12)}
+.btn.pri{border-color:var(--cy);box-shadow:0 0 28px rgba(159,232,255,.14)}
+footer{padding:28px max(6vw,16px);border-top:1px solid var(--line);font:400 13px var(--mono);color:#6d7c86;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+
+@media(max-width:760px){
+  .projects{grid-template-columns:minmax(0,1fr)}
+  .row{grid-template-columns:minmax(0,1fr)}
+  .hud i{width:64px}
+  .beat{bottom:12vh}
+  .beat.top{top:12vh;bottom:auto}
+  .beat.top.hi{top:6vh}
+  .beat.top.tl{top:8vh}
+  .beat.top.tl{width:min(560px,88vw)}
+  .beat.top.tl p{max-width:none}
+  .cue{display:none}
+}
+@media(prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+
+<main id="top">
+<section id="film" aria-label="Introduction">
+  <div class="stage">
+    <canvas id="cv" aria-hidden="true"></canvas>
+    <div class="vig"></div><div class="grain"></div>
+    <div class="fade" id="fade"></div>
+    <span class="sig" id="sig" aria-hidden="true">σ</span>
+
+    <div class="beat top tl" data-in="-0.1" data-peak="0" data-hold="0.055" data-out="0.085">
+      <p class="meta">Origin · BSc Physics · University&nbsp;of&nbsp;Catania</p>
+      <h2>I turned to physics to find the answer to an <span class="keep">old question.</span></h2>
+      <p>What is reality made of underneath everything we can see? I&nbsp;wanted a fundamental answer, and physics seemed the best place <br>to look for it.</p>
+    </div>
+    <div class="beat top" data-in="0.25" data-peak="0.29" data-out="0.58">
+      <h2>Physicists and artists do the same thing.</h2>
+      <p>Both describe reality. They only use different languages, and neither holds the final truth.</p>
+    </div>
+    <div class="beat top hi" data-in="0.63" data-peak="0.7" data-hold="0.95" data-out="0.985">
+      <p class="meta">Pivot · MSc Data Science · University&nbsp;of&nbsp;Padova</p>
+      <h2>If I can't find the ultimate meaning, I can still read the structure.</h2>
+      <p>So I turned to data: interpreting the patterns underneath complex systems, and putting them to work. Financial markets became my favourite system to study.</p>
+    </div>
+
+    <div class="load" id="load">loading film 0%</div>
+    <div class="cue" id="cue">scroll</div>
+    <div class="hud" aria-hidden="true"><span id="chap">Origin</span><i id="bar"></i></div>
+  </div>
+</section>
+
+<section class="band" id="work">
+  <div class="wrap">
+    <p class="kicker">Selected projects</p>
+    <h2>Four models, from portfolios to option prices.</h2>
+    <div class="projects" id="projects"></div>
+  </div>
+</section>
+
+<section class="band" id="experience">
+  <div class="wrap">
+    <p class="kicker">Education and experience</p>
+    <h2>A physicist's training, a data scientist's toolkit.</h2>
+    <div class="rows" id="rows"></div>
+    <div class="row">
+      <div><h3>Languages</h3></div>
+      <div class="langs">
+        <div>Italian<span>native</span></div>
+        <div>English<span>proficient</span></div>
+        <div>Spanish<span>intermediate</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band contact" id="contact">
+  <div class="wrap">
+    <p class="kicker">Contact</p>
+    <h2>Let's talk about data, models and markets.</h2>
+    <p class="lede">The code for my projects is on GitHub. For roles, internships and collaborations, LinkedIn is the fastest way to reach me.</p>
+    <div class="links">
+      <a class="btn pri" href="https://www.linkedin.com/in/saverio-privitera" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+        linkedin.com/in/saverio-privitera</a>
+      <a class="btn" href="https://github.com/saverioprivitera" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.07 1.83 2.8 1.3 3.49 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3"/></svg>
+        github.com/saverioprivitera</a>
+    </div>
+  </div>
+</section>
+</main>
+<footer><span>Saverio Privitera · Padova, Italy</span><span>Physics · Data Science · Quantitative Finance</span></footer>
+
+<script>
+{
+const PROJECTS = [
+  {t:"Projection-free methods for portfolio optimization", pts:[
+    "Formulated Markowitz mean-variance optimization and solved it with projection-free first-order methods in Python.",
+    "Designed an efficient Linear Minimization Oracle, active-set tracking and a closed-form line search for quadratic objectives.",
+    "Benchmarked convergence, CPU time and risk-adjusted returns on three real datasets: FF49, NASDAQ-100 and FTSE-100."],
+    tags:["Python","Convex optimization","Frank–Wolfe","Markowitz"]},
+  {t:"Quantitative pricing architecture", pts:[
+    "Built a continuous volatility surface free of static arbitrage from raw market data, using the SVI parametrization.",
+    "Calibrated the Heston stochastic volatility model to the surface with Fourier-inversion pricing and Differential Evolution.",
+    "Wrote a vectorized Monte Carlo engine in PyTorch with antithetic variates and AAD for exact Delta and Vega."],
+    tags:["PyTorch","Heston","SVI","Monte Carlo","AAD"]},
+  {t:"Corporate distress and bankruptcy prediction", pts:[
+    "Built an early-warning model on 446 European firms, from liquidity, solvency, profitability and efficiency ratios.",
+    "Engineered dynamic features (Δ momentum and second-order acceleration) to track deteriorating financial health.",
+    "Combined Logistic Regression and Random Forest in a weighted voting ensemble, tuning the threshold on the precision–recall trade-off."],
+    tags:["Classification","Ensembles","Feature engineering"]},
+  {t:"Time series revenue forecasting and econometric modeling", pts:[
+    "Modeled 36 months of proprietary revenue for a European flat-glass firm with Eurostat macro covariates, including Spanish industrial production and energy prices.",
+    "Ran ACF and Auto-ARIMA diagnostics; compared regression models and GAMs with cubic smoothing splines and LOESS.",
+    "Benchmarked smoothing splines, simple and Holt's exponential smoothing, and Prophet with a custom logistic growth cap."],
+    tags:["Time series","ARIMA","GAM","Prophet"]}
+];
+const ROWS = [
+  {h:"MSc Data Science", w:"University of Padova · Sep 2025 – Sep 2027", p:["Coursework in time series analysis, statistical learning, stochastic methods, mathematical optimization, machine learning, risk management and compliance, and stochastic finance."]},
+  {h:"BSc Physics", w:"University of Catania · Sep 2021 – Apr 2025", big:"95<small> / 110</small>", p:["Thesis: Cosmic Coding and Transfer (COSMOCATS) for safe cryptographic key storage."]},
+  {h:"Mathematics & physics tutor", w:"Private tutoring", p:["One-on-one tutoring in high-school calculus, algebra and classical mechanics, built on step-by-step analytical problem-solving.","Translating quantitative ideas into clear, intuitive explanations for each student."]},
+  {h:"Semi-professional basketball", w:"Competitive athletics", big:"15<small> years</small>", p:["Including 6 seasons in senior federal leagues (Italian Serie C – FIP). Work ethic, execution under pressure, disciplined time management."]},
+  {h:"Bartender", w:"Hospitality & events", p:["Bar service in high-volume, fast-paced settings: speed, composure under pressure and clear communication with customers."]}
+];
+document.getElementById('projects').innerHTML = PROJECTS.map((p,i)=>`<article class="proj"><h3>${p.t}</h3><ul>${p.pts.map(x=>`<li>${x}</li>`).join('')}</ul><div class="tags">${p.tags.map(x=>`<span>${x}</span>`).join('')}</div></article>`).join('');
+document.getElementById('rows').innerHTML = ROWS.map(r=>`<div class="row"><div><h3>${r.h}</h3><div class="where">${r.w}</div></div><div>${r.big?`<div class="big">${r.big}</div>`:''}${r.p.map(x=>`<p>${x}</p>`).join('')}</div></div>`).join('');
+
+/* ---- scroll-film engine ---- */
+/* wide screens get 1600px frames in 2x2 sheets; phones get 800px frames in 4x4 sheets */
+const HD = Math.min(innerWidth, screen.width||innerWidth) >= 900;
+const FRAME_COUNT = 564, FW = HD?1600:800, FH = HD?900:450, MAX_CROP = 0.22, PER = HD?4:16, COLS = HD?2:4, SHEETS = Math.ceil(FRAME_COUNT/PER);
+const BACK = HD?3:1, AHEAD = HD?5:2, DPR_MAX = HD?2:1.25;
+const SIGX = 0.521, SIGY = 0.18;   /* sigma label anchor, as a fraction of the frame */
+const src = k => `${HD?'hd':'sheets'}/s_${String(k+1).padStart(3,'0')}.jpg`;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const JUMP = new URLSearchParams(location.search).get('jump');
+if (JUMP !== null) history.scrollRestoration = 'manual';
+
+const film = document.getElementById('film'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const beats = [...document.querySelectorAll('.beat')].map(el=>({el,in:+el.dataset.in,peak:+el.dataset.peak,out:+el.dataset.out,hold:el.dataset.hold?+el.dataset.hold:null}));
+
+const sig = document.getElementById('sig'), bar = document.getElementById('bar'), chap = document.getElementById('chap'), cue = document.getElementById('cue'), load = document.getElementById('load');
+
+/* frames live in 4x4 sprite sheets; a sliding window of decoded sheets keeps every draw a GPU blit */
+const blobs = new Array(SHEETS), sheets = new Map(), decoding = new Set();
+let dropY = 0, drawnY = -1, loaded = 0, current = 0, target = 0, shown = -1, center = -1, geo = {x:0,y:0,s:1};
+const has = i => i>=0 && i<FRAME_COUNT && sheets.has(Math.floor(i/PER));
+
+function resize(){
+  const dpr = Math.min(DPR_MAX, devicePixelRatio||1);
+  cv.width = Math.round(cv.clientWidth*dpr); cv.height = Math.round(cv.clientHeight*dpr);
+  const cw=cv.width, ch=cv.height, sc=Math.max(cw/FW,ch/FH);
+  const crop = 1-Math.min(cw/(FW*sc), ch/(FH*sc));
+  const s = crop>MAX_CROP ? Math.min(sc, Math.min(cw/FW,ch/FH)*1.45) : sc;
+  geo = {s, x:(cw-FW*s)/2, y:(ch-FH*s)/2, dpr};
+  shown=-1; draw(Math.round(current));
+}
+function nearest(i){
+  for(let d=0; d<FRAME_COUNT; d++){ if(has(i-d)) return i-d; if(has(i+d)) return i+d; }
+  return -1;
+}
+function draw(i){
+  const j = has(i) ? i : nearest(i);
+  if(j<0 || (j===shown && j===i && dropY===drawnY)) return;
+  drawnY = dropY;
+  const sh = sheets.get(Math.floor(j/PER)), t = j%PER;
+  ctx.fillStyle='#010002'; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.drawImage(sh, (t%COLS)*FW, Math.floor(t/COLS)*FH, FW, FH, geo.x, geo.y+dropY, FW*geo.s, FH*geo.s);
+  shown = j===i ? i : -1;
+}
+function ensure(i){
+  const k = Math.floor(i/PER);
+  if(k===center) return;
+  center = k;
+  for(let n=k-BACK; n<=k+AHEAD; n++){
+    if(n<0||n>=SHEETS||sheets.has(n)||decoding.has(n)||!blobs[n]) continue;
+    decoding.add(n);
+    createImageBitmap(blobs[n]).then(b=>{
+      decoding.delete(n);
+      if(n<center-BACK||n>center+AHEAD){b.close();return}
+      sheets.set(n,b); shown=-1;
+    }).catch(()=>decoding.delete(n));
+  }
+  for(const n of [...sheets.keys()]) if(n<k-BACK||n>k+AHEAD){sheets.get(n).close();sheets.delete(n)}
+}
+function progress(){
+  const r = film.getBoundingClientRect();
+  return Math.max(0,Math.min(1,-r.top/(r.height-innerHeight)));
+}
+function beatAlpha(b,p){
+  if(p<b.in||p>b.out) return 0;
+  if(p<b.peak) return (p-b.in)/Math.max(1e-4,b.peak-b.in);
+  if(b.out>1.5) return 1;
+  const hold = b.hold ?? b.peak + (b.out-b.peak)*0.45;
+  return p<hold ? 1 : 1-(p-hold)/Math.max(1e-4,b.out-hold);
+}
+const CHAPS=[[0,'Origin'],[0.33,'Shift'],[0.6,'Pivot'],[0.9,'Surface']];
+function apply(p){
+  const pf = current/(FRAME_COUNT-1), e = Math.max(0,Math.min(1,(pf-0.84)/0.11)), ease = e*e*(3-2*e);
+  dropY = Math.round(ease*0.2*cv.height);
+  sig.style.left=((geo.x+SIGX*FW*geo.s)/geo.dpr)+'px'; sig.style.top=((geo.y+dropY+SIGY*FH*geo.s)/geo.dpr)+'px';
+  beats.forEach(b=>{
+    const a=beatAlpha(b,p);
+    b.el.style.opacity=a.toFixed(3);
+    b.el.style.visibility=a>0?'visible':'hidden';
+    if(!reduce && !b.el.classList.contains('hero')) b.el.style.transform=`translateY(${((1-a)*24).toFixed(1)}px)`;
+  });
+  sig.style.opacity = Math.max(0,Math.min(1,(p-0.965)/0.03)).toFixed(3);
+  bar.style.setProperty('--p',(p*100).toFixed(1)+'%');
+  let c='Origin'; for(const [t,n] of CHAPS) if(p>=t) c=n; chap.textContent=c;
+  cue.style.opacity = p>0.02 ? 0 : 1;
+}
+function tick(){
+  const p = progress();
+  target = p*(FRAME_COUNT-1);
+  current = reduce ? target : current+(target-current)*0.14;
+  if(Math.abs(target-current)<0.01) current=target;
+  const i=Math.round(current);
+  ensure(i); apply(p); draw(i);
+  requestAnimationFrame(tick);
+}
+
+/* load sheets in order, three at a time, with real progress */
+function pump(done){
+  let next=0;
+  const one=()=>{
+    if(next>=SHEETS) return;
+    const k=next++;
+    fetch(src(k)).then(r=>r.blob()).then(b=>{blobs[k]=b}).catch(()=>{}).finally(()=>{
+      loaded++;
+      load.textContent=`loading film ${Math.round(loaded/SHEETS*100)}%`;
+      if(k>=center-BACK && k<=center+AHEAD) center=-1;
+      if(loaded===SHEETS){ load.style.opacity=0; done&&done(); }
+      one();
+    });
+  };
+  one(); one(); one();
+}
+addEventListener('resize',resize);
+resize();
+if(JUMP!==null){
+  pump(()=>{
+    scrollTo(0,+JUMP||0);
+    const p=progress(); current=target=p*(FRAME_COUNT-1);
+    center=-1; ensure(Math.round(current));
+    const wait=()=>{ if(has(Math.round(current))){ shown=-1; apply(p); draw(Math.round(current)); window.__ready=true } else setTimeout(wait,50) };
+    wait();
+  });
+} else {
+  pump();
+}
+requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
