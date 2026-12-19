@@ -903,9 +903,12 @@ function buildVolatilitySurface(gl) {
       const p10 = pt(iu + 1, iv);
       const p01 = pt(iu, iv + 1);
       const p11 = pt(iu + 1, iv + 1);
-      const gloss = Math.exp(-Math.pow((p00.u - 0.35 * p00.v) * 2.1, 2));
-      const shade = 0.055 + 0.042 * gloss + 0.023 * p00.v;
-      const c = [shade * 0.52, shade * 0.92, shade * 1.24, 0.92];
+      const sh = (q) => {   // shaded per corner, so the fill blends smoothly instead of in flat tiles
+        const gloss = Math.exp(-Math.pow((q.u - 0.35 * q.v) * 2.1, 2));
+        const shade = 0.055 + 0.042 * gloss + 0.023 * q.v;
+        return [shade * 0.52, shade * 0.92, shade * 1.24, 0.92];
+      };
+      const c00 = sh(p00), c10 = sh(p10), c01 = sh(p01), c11 = sh(p11);
       fillPos.push(
         p00.x, p00.y + fillYOffset, p00.z,
         p10.x, p10.y + fillYOffset, p10.z,
@@ -914,32 +917,41 @@ function buildVolatilitySurface(gl) {
         p11.x, p11.y + fillYOffset, p11.z,
         p01.x, p01.y + fillYOffset, p01.z
       );
-      for (let k = 0; k < 6; k++) fillCol.push(...c);
+      fillCol.push(...c00, ...c10, ...c11, ...c00, ...c11, ...c01);
     }
   }
 
   // Luminous warm amber-gold front smile & wing rim ribbon (adds bold neon edge glow)
   const rimPos = [];
   const rimCol = [];
-  const addRibbon = (pts, halfThick, colRgb) => {
+  const addRibbon = (pts, halfThick, colRgb, alongNormal) => {
+    /* offset of each point: straight up, or perpendicular to the curve so the ribbon keeps the
+       same thickness on the steep walls of the smile */
+    const off = pts.map((q, i) => {
+      if (!alongNormal) return [0, halfThick];
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      const tx = b.x - a.x, ty = b.y - a.y, l = Math.hypot(tx, ty) || 1;
+      return [-ty / l * halfThick, tx / l * halfThick];
+    });
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
       const b = pts[i + 1];
+      const oa = off[i], ob = off[i + 1];
       rimPos.push(
-        a.x, a.y + halfThick, a.z,
-        b.x, b.y + halfThick, b.z,
-        b.x, b.y - halfThick, b.z,
-        a.x, a.y + halfThick, a.z,
-        b.x, b.y - halfThick, b.z,
-        a.x, a.y - halfThick, a.z
+        a.x + oa[0], a.y + oa[1], a.z,
+        b.x + ob[0], b.y + ob[1], b.z,
+        b.x - ob[0], b.y - ob[1], b.z,
+        a.x + oa[0], a.y + oa[1], a.z,
+        b.x - ob[0], b.y - ob[1], b.z,
+        a.x - oa[0], a.y - oa[1], a.z
       );
       for (let k = 0; k < 6; k++) rimCol.push(colRgb[0], colRgb[1], colRgb[2], 1.15);
     }
   };
 
   const frontCurve = [];
-  for (let iu = 0; iu <= nu; iu++) frontCurve.push(pt(iu, 0));
-  addRibbon(frontCurve, 0.022, [1.0, 0.68, 0.30]);
+  for (let iu = 0; iu <= nu * 2; iu++) frontCurve.push(pt(iu / 2, 0));
+  addRibbon(frontCurve, 0.022, [1.0, 0.68, 0.30], true);
 
   const leftWing = [];
   const rightWing = [];
@@ -1093,6 +1105,9 @@ function build(gl, canvas) {
   const STEP = 0.75, MIN_SCALE = Math.min(TOP, 1);
   let budget = DESKTOP ? 2.4e6 : Infinity, skip = 0, settled = false;
   let scale = TOP, frameN = 0, acc = 0, accN = 0, dropped = false;
+  /* the final graph is the lightest part of the film: there it always renders at the screen's full
+     density (up to 2x), with smoothed lines, so the thin wires never look grainy */
+  let hi = false;
 
   function makeMS(w, h) {
     if (ms) { gl.deleteFramebuffer(ms.fbo); gl.deleteRenderbuffer(ms.color); gl.deleteRenderbuffer(ms.depth); ms = null; }
@@ -1125,19 +1140,21 @@ function build(gl, canvas) {
     fboWideB = createFBO(gl, ww, wh, useHdrFloat, false);
     fboBack = createFBO(gl, Math.max(1, Math.round(w * backScale)), Math.max(1, Math.round(h * backScale)), useHdrFloat, false);
     fboLines = createFBO(gl, w, h, useHdrFloat, false);
-    SAMPLES = scale < 1.5 ? MAX_SAMPLES : 0;   // at 1.5x and above the wires are already smooth
+    SAMPLES = w * h < 9.5e6 && (hi ? TOP : scale) < 1.99 ? MAX_SAMPLES : 0;   // smooth the wires below 2x
     makeMS(w, h);
   }
   function resize(force) {
     const rect = canvas.getBoundingClientRect();
     if (DESKTOP) scale = Math.max(MIN_SCALE, Math.min(TOP, Math.sqrt(budget / Math.max(1, rect.width * rect.height))));
-    const w = Math.max(1, Math.round(rect.width * scale));
-    const h = Math.max(1, Math.round(rect.height * scale));
+    const use = hi ? TOP : scale;
+    const w = Math.max(1, Math.round(rect.width * use));
+    const h = Math.max(1, Math.round(rect.height * use));
     if (w !== vpWidth || h !== vpHeight || force) {
       vpWidth = w; vpHeight = h; canvas.width = w; canvas.height = h; allocateFBOs(w, h);
     }
   }
   function adapt(dt, p) {
+    if (hi) { acc = 0; accN = 0; return; }                        // the final graph is light: no need
     if (++frameN < 60 || document.hidden || dt > 0.09) return;   // skip start-up and tab switches
     if (skip > 0) { skip--; return; }                              // let a new size settle first
     if (DESKTOP) {
@@ -1171,6 +1188,7 @@ function build(gl, canvas) {
   }
 
   function render(p, t, dt) {
+    hi = p > 0.87 || (hi && p > 0.85);
     if (dt) adapt(dt, p);
     resize();
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -1272,6 +1290,7 @@ function build(gl, canvas) {
       gl.bindVertexArray(volSurface.wire.vao);
       gl.uniform1f(uLine.uAlpha, wSurface * 0.98); gl.uniform1f(uLine.uFogDensity, 0.0012);
       gl.drawArrays(gl.LINES, 0, volSurface.wire.count);
+      gl.disable(gl.DEPTH_TEST);   // the rim edges are always in front of the sheet: no depth fight
       gl.bindVertexArray(volSurface.rim.vao);
       gl.uniform1f(uLine.uAlpha, wSurface * 1.15); gl.uniform1f(uLine.uFogDensity, 0.0010);
       gl.drawArrays(gl.TRIANGLES, 0, volSurface.rim.count);
