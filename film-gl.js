@@ -1074,16 +1074,24 @@ function build(gl, canvas) {
   let useHdrFloat = hasFloatFbo, vpWidth = 0, vpHeight = 0;
   /* the nebula, supernova and horizon glow are soft by nature: they render at 60% resolution,
      which cuts their cost by almost two thirds; wires and grids stay at full resolution */
-  const BACK_SCALE = 0.6;
+  const BACK_SCALE = 0.6, BACK_MAX = 0.5e6;   // ...and never more than half a million pixels
   /* thin wires (trajectories, surface, axis) are drawn into their own 4x multisampled layer so
      they stay smooth; the grid already anti-aliases itself, so the big full-screen passes stay cheap */
   /* only on standard-density screens: at 2x the lines are already smooth, as in the original */
-  const SAMPLES = (window.devicePixelRatio || 1) < 1.5 ? Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0) : 0;
-  let ms = null;
+  const MAX_SAMPLES = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+  let SAMPLES = 0, ms = null;
   /* render at the screen's full density, up to 2x, like the original engine. Only a device that
      really cannot keep up (under ~20 fps for two seconds) steps down once, to 1.5x; a browser that
      caps animation at 30 fps (battery saver) is not mistaken for a slow one */
   const TOP = Math.min(window.devicePixelRatio || 1, 2);
+  /* computers: the film is capped by a pixel budget instead. A phone draws about 1.3 million
+     pixels a frame; a 1080p monitor would draw 2.1 million and a Retina laptop 5.2 million,
+     often on a weaker integrated GPU. The budget starts at 1.6 million and, if frames stay
+     slower than ~48 fps, steps down (never under 0.8 million). If a step brings no gain the
+     browser is capping the frame rate itself (energy saver), so the step is undone and it stops. */
+  const DESKTOP = !(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const FLOOR = 0.8e6, STEP = 0.75;
+  let budget = DESKTOP ? 1.6e6 : Infinity, lastAvg = 0, lastP = 0, winP = -1, settled = false, skip = 0;
   let scale = TOP, frameN = 0, acc = 0, accN = 0, dropped = false;
 
   function makeMS(w, h) {
@@ -1115,20 +1123,38 @@ function build(gl, canvas) {
     fboTightB = createFBO(gl, tw, th, useHdrFloat, false);
     fboWideA = createFBO(gl, ww, wh, useHdrFloat, false);
     fboWideB = createFBO(gl, ww, wh, useHdrFloat, false);
-    fboBack = createFBO(gl, Math.max(1, Math.round(w * BACK_SCALE)), Math.max(1, Math.round(h * BACK_SCALE)), useHdrFloat, false);
+    const bs = Math.min(BACK_SCALE, Math.sqrt(BACK_MAX / (w * h)));
+    fboBack = createFBO(gl, Math.max(1, Math.round(w * bs)), Math.max(1, Math.round(h * bs)), useHdrFloat, false);
     fboLines = createFBO(gl, w, h, useHdrFloat, false);
+    SAMPLES = scale < 1.5 ? MAX_SAMPLES : 0;   // at 1.5x and above the wires are already smooth
     makeMS(w, h);
   }
   function resize() {
     const rect = canvas.getBoundingClientRect();
+    if (DESKTOP) scale = Math.min(TOP, Math.sqrt(budget / Math.max(1, rect.width * rect.height)));
     const w = Math.max(1, Math.round(rect.width * scale));
     const h = Math.max(1, Math.round(rect.height * scale));
     if (w !== vpWidth || h !== vpHeight) {
       vpWidth = w; vpHeight = h; canvas.width = w; canvas.height = h; allocateFBOs(w, h);
     }
   }
-  function adapt(dt) {
-    if (dropped || ++frameN < 60 || document.hidden || dt > 0.09) return;   // skip start-up and tab switches
+  function adapt(dt, p) {
+    if (++frameN < 60 || document.hidden || dt > 0.09) return;   // skip start-up and tab switches
+    if (skip > 0) { skip--; return; }                              // let a new size settle first
+    if (DESKTOP) {
+      if (settled) return;
+      if (winP < 0) winP = p;
+      acc += dt; accN++;
+      if (accN < 60) return;
+      const avg = acc / accN, still = Math.abs(p - winP) < 0.03 && Math.abs(p - lastP) < 0.03;
+      acc = 0; accN = 0; winP = -1;
+      /* judge a step only while the viewer stays in the same part of the film */
+      if (lastAvg && still && avg > lastAvg * 0.9) { budget /= STEP; settled = true; resize(); return; }
+      lastAvg = 0;
+      if (avg > 0.021 && budget > FLOOR) { lastAvg = avg; lastP = p; budget = Math.max(FLOOR, budget * STEP); skip = 20; resize(); }
+      return;
+    }
+    if (dropped) return;
     acc += dt; accN++;
     if (accN < 120) return;
     const avg = acc / accN; acc = 0; accN = 0;
@@ -1147,7 +1173,7 @@ function build(gl, canvas) {
   }
 
   function render(p, t, dt) {
-    if (dt) adapt(dt);
+    if (dt) adapt(dt, p);
     resize();
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fboBack.fbo);
