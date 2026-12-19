@@ -21,7 +21,7 @@ h1,h2,h3{font-weight:400;line-height:1.05;margin:0}
 a:focus-visible{outline:1px solid var(--cy);outline-offset:4px}
 
 /* film */
-#film{position:relative;height:850vh}
+#film{position:relative;height:747.5vh}
 .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#010002}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .grain{position:absolute;inset:0;pointer-events:none;opacity:.07;mix-blend-mode:overlay;
@@ -180,6 +180,7 @@ footer{padding:28px max(6vw,16px);border-top:1px solid var(--line);font:400 13px
 </main>
 <footer><span>Saverio Privitera · Padova, Italy</span><span>Physics · Data Science · Quantitative Finance</span></footer>
 
+<script src="film-gl.js"></script>
 <script>
 {
 const PROJECTS = [
@@ -216,7 +217,7 @@ document.getElementById('rows').innerHTML = ROWS.map(r=>`<div class="row"><div><
 
 /* ---- scroll-film engine ---- */
 /* wide screens get 1600px frames in 2x2 sheets; phones get 800px frames in 4x4 sheets */
-const HD = Math.min(innerWidth, screen.width||innerWidth) >= 900;
+const HD = false;   /* the frame player is only a fallback for browsers without WebGL2: it uses the light set */
 const FRAME_COUNT = 564, FW = HD?1600:800, FH = HD?900:450, MAX_CROP = 0.22, PER = HD?4:16, COLS = HD?2:4, SHEETS = Math.ceil(FRAME_COUNT/PER);
 const BACK = HD?3:1, AHEAD = HD?8:2, DPR_MAX = HD?2:1.25;
 const SIGX = 0.521, SIGY = 0.18;   /* sigma label anchor, as a fraction of the frame */
@@ -225,7 +226,9 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const JUMP = new URLSearchParams(location.search).get('jump');
 if (JUMP !== null) history.scrollRestoration = 'manual';
 
-const film = document.getElementById('film'), cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const film = document.getElementById('film'), cv = document.getElementById('cv');
+/* the film is drawn live in WebGL2; browsers without it fall back to the pre-rendered frames */
+const GLR = window.FilmGL ? FilmGL.create(cv) : null, ctx = GLR ? null : cv.getContext('2d');
 const beats = [...document.querySelectorAll('.beat')].map(el=>({el,in:+el.dataset.in,peak:+el.dataset.peak,out:+el.dataset.out,hold:el.dataset.hold?+el.dataset.hold:null}));
 
 const sig = document.getElementById('sig'), bar = document.getElementById('bar'), chap = document.getElementById('chap'), cue = document.getElementById('cue'), load = document.getElementById('load');
@@ -281,9 +284,14 @@ function ensureT(T,i,back,ahead){
 }
 function ensure(i){ ensureT(LO,i,1,1); ensureT(MAIN,i,BACK,AHEAD); }
 
+/* scroll -> film time. The opening runs fast, as in the original engine: the star (and the first
+   text) takes 35vh of scroll, the supernova 50vh; the rest of the film keeps its 562.5vh */
+const PACE = [[0,0],[35/647.5,0.05],[85/647.5,0.25],[1,1]];
 function progress(){
   const r = film.getBoundingClientRect();
-  return Math.max(0,Math.min(1,-r.top/(r.height-innerHeight)));
+  const f = Math.max(0,Math.min(1,-r.top/(r.height-innerHeight)));
+  for(let k=1;k<PACE.length;k++){ const [f0,p0]=PACE[k-1], [f1,p1]=PACE[k]; if(f<=f1) return p0+(p1-p0)*(f-f0)/(f1-f0); }
+  return 1;
 }
 function beatAlpha(b,p){
   if(p<b.in||p>b.out) return 0;
@@ -293,10 +301,14 @@ function beatAlpha(b,p){
   return p<hold ? 1 : 1-(p-hold)/Math.max(1e-4,b.out-hold);
 }
 const CHAPS=[[0,'Origin'],[0.33,'Shift'],[0.6,'Pivot'],[0.9,'Surface']];
-function apply(p){
+function apply(p, tip){
+  if(tip){
+    sig.style.left=(tip.x*cv.clientWidth+Math.max(12,cv.clientWidth*0.012))+'px'; sig.style.top=(tip.y*cv.clientHeight+Math.max(10,cv.clientHeight*0.02))+'px';
+  } else {
   const pf = current/(FRAME_COUNT-1), e = Math.max(0,Math.min(1,(pf-0.84)/0.11)), ease = e*e*(3-2*e);
   dropY = Math.round(ease*0.2*cv.height);
   sig.style.left=((geo.x+SIGX*FW*geo.s)/geo.dpr)+'px'; sig.style.top=((geo.y+dropY+SIGY*FH*geo.s)/geo.dpr)+'px';
+  }
   beats.forEach(b=>{
     const a=beatAlpha(b,p);
     b.el.style.opacity=a.toFixed(3);
@@ -339,6 +351,22 @@ function pump(done){
       });
   }
 }
+if(GLR){
+  /* live film: same damped scroll feel as the frame player, no downloads */
+  load.style.display='none';
+  let cp = progress(), last = performance.now(), frames = 0;
+  if(JUMP!==null){ scrollTo(0,+JUMP||0); cp = progress(); }
+  const glTick = now => {
+    const dt = Math.min(0.1,(now-last)/1000); last = now;
+    const p = progress();
+    cp = reduce ? p : cp+(p-cp)*(1-Math.exp(-dt*(Math.max(cp,p)<=0.25?18:9.5)));
+    if(Math.abs(p-cp)<1e-5) cp = p;
+    apply(p, GLR.render(cp, reduce?0:now/1000, dt));
+    if(++frames===3 && JUMP!==null) window.__ready = true;
+    requestAnimationFrame(glTick);
+  };
+  requestAnimationFrame(glTick);
+} else {
 addEventListener('resize',resize);
 resize();
 if(JUMP!==null){
@@ -353,6 +381,7 @@ if(JUMP!==null){
   pump();
 }
 requestAnimationFrame(tick);
+}
 }
 </script>
 </body>
