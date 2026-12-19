@@ -351,6 +351,8 @@ function pump(done){
       });
   }
 }
+/* mouse wheels move in jumps of ~100px: on computers the film glides between them instead of chasing each one */
+const GLIDE = !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
 if(GLR){
   /* live film: same damped scroll feel as the frame player, no downloads */
   load.style.display='none';
@@ -359,7 +361,7 @@ if(GLR){
   const glTick = now => {
     const dt = Math.min(0.1,(now-last)/1000); last = now;
     const p = progress();
-    cp = reduce ? p : cp+(p-cp)*(1-Math.exp(-dt*(Math.max(cp,p)<=0.25?18:9.5)));
+    cp = reduce ? p : cp+(p-cp)*(1-Math.exp(-dt*(Math.max(cp,p)<=0.25?(GLIDE?9:18):(GLIDE?6:9.5))));
     if(Math.abs(p-cp)<1e-5) cp = p;
     apply(p, GLR.render(cp, reduce?0:now/1000, dt));
     if(++frames===3 && JUMP!==null) window.__ready = true;
